@@ -74,6 +74,7 @@ const [statusChanges, setStatusChanges] = useState<{ [key: string]: string }>({}
   const [activeTours, setActiveTours] = useState(initialLeader?.tours || []);
 const [loadingMessage, setLoadingMessage] = useState('در حال ارتباط با هوش مصنوعی...');
 const [currentTenantsSlug, setCurrentTenantsSlug] = useState(initialLeader?.slug || '');
+const [uploadingKey, setUploadingKey] = useState<string | null>(null); // 'receipt' یا 'tour-<index>' هنگام آپلود
 const [aiTab, setAiTab] = useState<"dayByDay" | "packingList" | "promoText">("dayByDay");
 const [customPrompt, setCustomPrompt] = useState("");
 const [selectedTourName, setSelectedTourName] = useState("");
@@ -405,14 +406,43 @@ alert('رمز عبور با موفقیت تغییر کرد');
     }
   };
 
+// کوچک‌کردن عکس در مرورگر قبل از آپلود (حداکثر ۱۶۰۰ پیکسل، JPEG با کیفیت ۰٫۸)
+const compressImage = async (file: File, maxSide = 1600, quality = 0.8): Promise<File> => {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale);
+    const h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.fillStyle = '#ffffff'; // پس‌زمینه‌ی سفید برای PNG شفاف
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+    const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+    if (!blob || blob.size >= file.size) return file; // اگر کوچک‌تر نشد، همان اصلی
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {
+    return file; // اگر مرورگر پشتیبانی نکرد، فایل اصلی ارسال می‌شود
+  }
+};
+
 const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean = false) => {
   const input = e.target;
-  const file = input.files?.[0];
-  if (!file) return;
+  const original = input.files?.[0];
+  if (!original) return;
+  if (uploadingKey) { input.value = ''; return; }
+
+  setUploadingKey('receipt');
+  const file = await compressImage(original);
 
   if (file.size > 5 * 1024 * 1024) {
     alert("⚠️ حجم تصویر نباید بیشتر از ۵ مگابایت باشد!");
     input.value = '';
+    setUploadingKey(null);
     return;
   }
 
@@ -439,6 +469,7 @@ const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isEdit: 
     alert('خطا در ارتباط با سرور برای آپلود فیش');
   } finally {
     input.value = '';
+    setUploadingKey(null);
   }
 };
 
@@ -571,17 +602,25 @@ const handleDeleteAllRecords = async () => {
 
 
 const handleTourImageUpload = async (tourIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-
-  if (file.size > 5 * 1024 * 1024) {
-    alert("⚠️ حجم تصویر نباید بیشتر از ۵ مگابایت باشد!");
-    return;
-  }
+  const input = e.target;
+  const original = input.files?.[0];
+  if (!original) return;
+  if (uploadingKey) { input.value = ''; return; }
 
   const updated = [...activeTours];
   if (updated[tourIndex].images.length >= 4) {
     alert("⚠️ برای هر تور حداکثر می‌توانید ۴ عکس ثبت کنید!");
+    input.value = '';
+    return;
+  }
+
+  setUploadingKey('tour-' + tourIndex);
+  const file = await compressImage(original);
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("⚠️ حجم تصویر نباید بیشتر از ۵ مگابایت باشد!");
+    input.value = '';
+    setUploadingKey(null);
     return;
   }
 
@@ -607,7 +646,8 @@ const handleTourImageUpload = async (tourIndex: number, e: React.ChangeEvent<HTM
     console.error('Upload error:', err);
     alert('خطا در ارتباط با سرور برای آپلود عکس تور');
   } finally {
-    e.target.value = ''; // امکان انتخاب دوباره‌ی همان عکس
+    input.value = ''; // امکان انتخاب دوباره‌ی همان عکس
+    setUploadingKey(null);
   }
 };
 
@@ -2023,7 +2063,7 @@ const renderTourPicker = (mode: 'add' | 'edit') => {
 
                 {/* بخش فیش واریزی در افزودن */}
                 <div>
-                  <label className="block text-xs text-zinc-300 mb-1.5 font-medium">بارگذاری تصویر فیش:</label>
+                  <label className="block text-xs text-zinc-300 mb-1.5 font-medium">بارگذاری تصویر فیش:{uploadingKey === 'receipt' && <span className="text-orange-400 mr-2 animate-pulse">در حال آپلود...</span>}</label>
                   
                   {addFormData.receiptImage && (
                     <div className="flex items-center justify-between bg-zinc-300  border border-orange-600 p-2 rounded-xl mb-2 text-xs">
@@ -2041,6 +2081,7 @@ const renderTourPicker = (mode: 'add' | 'edit') => {
                   <input
                     type="file"
                     accept="image/*"
+                    disabled={uploadingKey === 'receipt'}
                     onChange={(e) => handleFileChange(e, false)}
                     className="w-full bg-zinc-300  border border-orange-600 p-2 text-[11px] text-white file:bg-zinc-900 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-1 rounded-xl cursor-pointer"
                   />
@@ -2158,7 +2199,7 @@ const renderTourPicker = (mode: 'add' | 'edit') => {
 
                {/* بخش فیش واریزی در ویرایش */}
                 <div>
-                  <label className="block text-xs text-zinc-300 mb-1.5 font-medium">بارگذاری تصویر فیش:</label>
+                  <label className="block text-xs text-zinc-300 mb-1.5 font-medium">بارگذاری تصویر فیش:{uploadingKey === 'receipt' && <span className="text-orange-400 mr-2 animate-pulse">در حال آپلود...</span>}</label>
                   
                   {editFormData.receiptImage && (
                     <div className="flex items-center justify-between bg-zinc-300 border border-orange-600 p-2 rounded-xl mb-2 text-xs">
@@ -2176,6 +2217,7 @@ const renderTourPicker = (mode: 'add' | 'edit') => {
                   <input
                     type="file"
                     accept="image/*"
+                    disabled={uploadingKey === 'receipt'}
                     onChange={(e) => handleFileChange(e, true)}
                     className="w-full bg-zinc-300  border border-orange-600 p-2 text-[11px] text-black file:bg-zinc-900 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-1 rounded-xl cursor-pointer"
                   />
@@ -2314,9 +2356,9 @@ const renderTourPicker = (mode: 'add' | 'edit') => {
                           ))}
                           {(!t.images || t.images.length < 4) && (
                             <label className="w-12 h-12 rounded-lg border border-dashed border-[#F9704E] hover:border-[#F9704E] flex flex-col items-center justify-center text-zinc-400 hover:text-[#F9704E] cursor-pointer transition-all bg-zinc-800/40">
-                              <FaUpload size={12} />
-                              <span className="text-[9px] mt-0.5">افزودن</span>
-                            <input type="file" accept="image/*" onChange={(e) => handleTourImageUpload(idx, e)} className="hidden" />
+                              <FaUpload size={12} className={uploadingKey === 'tour-' + idx ? 'animate-pulse' : ''} />
+                              <span className="text-[9px] mt-0.5">{uploadingKey === 'tour-' + idx ? 'در حال آپلود...' : 'افزودن'}</span>
+                            <input type="file" accept="image/*" disabled={!!uploadingKey} onChange={(e) => handleTourImageUpload(idx, e)} className="hidden" />
                            </label>
 
                          )}
