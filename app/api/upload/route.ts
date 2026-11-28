@@ -18,6 +18,18 @@ function sniffImageType(buf: Buffer): string | null {
   return null;
 }
 
+// تعیین پوشه مقصد بر اساس نوع آپلود یا پوشه ارسالی
+function resolveUploadFolder(formData: FormData): string {
+  const rawType = String(formData.get('type') ?? '').trim().toLowerCase();
+  const rawFolder = String(formData.get('folder') ?? '').trim().replace(/^\/+|\/+$/g, '');
+
+  if (rawType === 'tour' || rawFolder === 'lidera_uploads/tours' || rawFolder === 'tours') {
+    return 'lidera_uploads/tours';
+  }
+
+  return 'lidera_uploads/receipts';
+}
+
 export async function POST(req: NextRequest) {
   try {
     // این مسیر برای فرم عمومی ثبت‌نام (فیش واریزی) هم استفاده می‌شود؛ پس محدودیت تعداد لازم است
@@ -28,6 +40,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file');
+    const targetFolder = resolveUploadFolder(formData);
 
     if (!file || typeof file === 'string') {
       return NextResponse.json({ success: false, message: 'فایلی ارسال نشده است' }, { status: 400 });
@@ -52,7 +65,7 @@ export async function POST(req: NextRequest) {
     const cloudinaryData = new URLSearchParams();
     cloudinaryData.append('file', fileBase64);
     cloudinaryData.append('upload_preset', 'lidera_preset'); // همان پریستی که ساختی
-    cloudinaryData.append('folder', 'lidera_uploads');
+    cloudinaryData.append('folder', targetFolder);
 
     // مهلت ۲۰ ثانیه برای تماس با کلودینری
     const ctrl = new AbortController();

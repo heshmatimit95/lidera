@@ -567,7 +567,7 @@ const handleTourImageUpload = async (tourIndex: number, e: React.ChangeEvent<HTM
   }
 
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('type', 'tour');
 
   try {
     const res = await fetch('/api/upload', {
