@@ -405,21 +405,40 @@ alert('رمز عبور با موفقیت تغییر کرد');
     }
   };
 
-const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean = false) => {
-  const file = e.target.files?.[0];
-  if (file) {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result;
-      if (typeof result === 'string') {
-        if (isEdit) {
-          setEditFormData((prev: any) => ({ ...prev, receiptImage: result }));
-        } else {
-          setAddFormData((prev: any) => ({ ...prev, receiptImage: result }));
-        }
+const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean = false) => {
+  const input = e.target;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  if (file.size > 5 * 1024 * 1024) {
+    alert("⚠️ حجم تصویر نباید بیشتر از ۵ مگابایت باشد!");
+    input.value = '';
+    return;
+  }
+
+  // آپلود فیش در کلودینری (پوشه‌ی lidera_uploads/receipts) و ذخیره‌ی لینک آن
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('type', 'receipt');
+
+  try {
+    const res = await fetch('/api/upload', { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (data.success && data.url) {
+      if (isEdit) {
+        setEditFormData((prev: any) => ({ ...prev, receiptImage: data.url }));
+      } else {
+        setAddFormData((prev: any) => ({ ...prev, receiptImage: data.url }));
       }
-    };
-    reader.readAsDataURL(file);
+    } else {
+      alert(data.message || 'خطا در آپلود تصویر فیش');
+    }
+  } catch (err) {
+    console.error('Receipt upload error:', err);
+    alert('خطا در ارتباط با سرور برای آپلود فیش');
+  } finally {
+    input.value = '';
   }
 };
 
@@ -567,6 +586,7 @@ const handleTourImageUpload = async (tourIndex: number, e: React.ChangeEvent<HTM
   }
 
   const formData = new FormData();
+  formData.append('file', file);
   formData.append('type', 'tour');
 
   try {
@@ -586,6 +606,8 @@ const handleTourImageUpload = async (tourIndex: number, e: React.ChangeEvent<HTM
   } catch (err) {
     console.error('Upload error:', err);
     alert('خطا در ارتباط با سرور برای آپلود عکس تور');
+  } finally {
+    e.target.value = ''; // امکان انتخاب دوباره‌ی همان عکس
   }
 };
 
