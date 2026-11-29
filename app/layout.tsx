@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RegisterSW from "./components/RegisterSW";
-
+import Analytics from "./components/Analytics";
 export const metadata: Metadata = {
   title: "lidera",
 description: "اتوماسیون هوشمند تورلیدرها و مدیریت فیش‌های واریزی",
@@ -28,6 +28,7 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" className="h-full antialiased">
       <body className="min-h-full flex flex-col font-sans">
         <RegisterSW />
+        <Analytics />
         {children}
       </body>
     </html>
