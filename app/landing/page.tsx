@@ -1,10 +1,54 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata = {
-  title: 'لیدرا | ثبت‌نام مسافران تور',
-  description:
-    'برای هر تور یک لینک اختصاصی. مسافر هتل و حمل‌ونقل را انتخاب می‌کند، مبلغ خودکار حساب می‌شود و همه‌چیز در یک جدول جمع می‌شود.',
-};
+// ───────── سئو ─────────
+const SITE = 'https://lidera-demo.ir';
+const TITLE = 'لیدرا | نرم‌افزار مدیریت تور و ثبت‌نام آنلاین مسافران';
+const OG_IMAGE =
+  'https://res.cloudinary.com/vkuhspb3/image/upload/v1793789335/lidera_uploads/frsof9xt7eqtml9mlqtj.png';
+const DESC =
+  'نرم‌افزار مدیریت تور برای تورلیدرها: برای هر تور یک لینک اختصاصی، انتخاب هتل و حمل‌ونقل توسط مسافر، محاسبه‌ی خودکار مبلغ و جدول مسافران با خروجی اکسل.';
+
+// نکته: متادیتا این‌جا با generateMetadata ساخته می‌شود تا
+// - صفحه‌ی اصلی (بدون slug) ایندکس شود و canonical داشته باشد
+// - صفحه‌هایی که با ?slug=... باز می‌شوند (فرم هر تور) ایندکس نشوند
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const sp = (await searchParams) || {};
+  const rawSlug = Array.isArray(sp.slug) ? sp.slug[0] : sp.slug;
+  const hasSlug = Boolean(rawSlug);
+
+  const base: Metadata = {
+    metadataBase: new URL(SITE),
+    title: TITLE,
+    description: DESC,
+    openGraph: {
+      title: TITLE,
+      description: DESC,
+      url: '/',
+      siteName: 'لیدرا',
+      locale: 'fa_IR',
+      type: 'website',
+      images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: 'لیدرا، نرم‌افزار مدیریت تور' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: TITLE,
+      description: DESC,
+      images: [OG_IMAGE],
+    },
+  };
+
+  if (hasSlug) {
+    // فرم ثبت‌نام یک تور مشخص: برای مسافر است، نه برای جستجو
+    return { ...base, robots: { index: false, follow: true } };
+  }
+  return { ...base, alternates: { canonical: '/' }, robots: { index: true, follow: true } };
+}
+
 // رنگ‌های برند: نارنجی #F9704E، مشکی #121214، سفید
 const INK = '#121214';
 
@@ -79,6 +123,33 @@ const ROWS = [
   { name: 'نگار موسوی', seats: '۱ نفر', hotel: 'هتل سه ستاره', transport: 'هواپیما', amount: '۲۲٬۸۰۰٬۰۰۰', status: 'در انتظار پرداخت', tone: 'bg-zinc-200 text-zinc-800' },
 ];
 
+// داده‌ی ساختاریافته (JSON-LD): به گوگل می‌گوید این صفحه معرفی یک نرم‌افزار است
+const JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE}/#website`,
+      url: `${SITE}/`,
+      name: 'لیدرا',
+      inLanguage: 'fa',
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${SITE}/#app`,
+      name: 'لیدرا',
+      url: `${SITE}/`,
+      image: OG_IMAGE,
+      description: DESC,
+      inLanguage: 'fa',
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, Android, iOS (PWA)',
+      featureList: FEATURES.map((f) => f.title),
+      creator: { '@type': 'Organization', name: 'MyProWeb', url: 'https://myproweb.ir' },
+    },
+  ],
+};
+
 // انیمیشن‌ها: CSS خالص و بدون جاوااسکریپت. اگر مرورگر پشتیبانی نکند، همه‌چیز ساکن و کامل دیده می‌شود.
 const CSS = `
 @keyframes ld-up{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
@@ -130,6 +201,10 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
   return (
     <div id="page-top" dir="rtl" className="min-h-screen overflow-x-hidden bg-[#F9704E] leading-8 text-[#121214]">
       <style>{CSS}</style>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c') }}
+      />
 
       {/* ───────── بالای صفحه ───────── */}
       <div className="relative overflow-hidden">
@@ -141,10 +216,11 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
         <header className="relative mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 pt-6 sm:px-6">
           <img
             src="/logo.png"
-            alt="Lidera Logo"
+            alt="لوگوی لیدرا، نرم‌افزار مدیریت تور"
+            decoding="async"
             className="h-14 sm:h-16 w-auto object-contain"
           />
-          <nav className="flex flex-wrap items-center gap-3 text-base font-extrabold">
+          <nav aria-label="منوی اصلی" className="flex flex-wrap items-center gap-3 text-base font-extrabold">
             <a
               href="#features"
               className="rounded-full bg-[#121214] px-5 py-2 text-white transition-all duration-300 hover:-translate-y-0.5 border-2 border-[#f3f0f0] shadow-md"
@@ -179,23 +255,25 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
             )}
             <Link
               href={loginHref}
+              prefetch={false}
+              rel="nofollow"
               className="rounded-full bg-[#121214] px-5 py-2 text-white transition-all duration-300 hover:-translate-y-0.5 shadow-md border-2 border-[#f3f0f0]"
             >
-              ورود تور لیدر
+              ورود تورلیدر
             </Link>
           </nav>
         </header>
 
         <section id="top" className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-24 pt-14 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:pt-20">
           <div className="min-w-0">
-            <p className="ld-in mb-4 inline-block rounded-full border-2 border-[#121214] bg-white px-4 py-1 text-sm font-bold">مخصوص تورلیدرها </p>
+            <p className="ld-in mb-4 inline-block rounded-full border-2 border-[#121214] bg-white px-4 py-1 text-sm font-bold">مخصوص تورلیدرها</p>
             <h1 className="ld-in mb-5 text-4xl font-extrabold leading-snug text-balance sm:text-5xl lg:text-6xl" style={{ animationDelay: '.1s' }}>
               ثبت‌نام مسافران تور، بدون پیام‌رسان و{' '}
               <span className="inline-block -rotate-2 rounded-xl bg-[#121214] border-2 border-[#f3f0f0] px-3 text-white">اکسل دستی</span>
             </h1>
             <div className="ld-in mb-8 max-w-xl space-y-2 text-lg leading-relaxed text-[#121214]/90" style={{ animationDelay: '.2s' }}>
               <p className="font-extrabold text-[#121214]">
-                لیدرا : اپلیکیشن نصبی اندروید ، وب‌اپلیکیشن قابل نصب روی آیفون (PWA) 
+                لیدرا: اپلیکیشن نصبی اندروید، وب‌اپلیکیشن قابل نصب روی آیفون (PWA)
               </p>
               <p className="text-justify">
                 برای هر تور یک لینک اختصاصی دارید. مسافر تور، هتل و نوع حمل‌ونقل را خودش انتخاب می‌کند، مبلغ دقیق خودکار حساب می‌شود و همه‌چیز در یک جدول کنار هم می‌ماند.
@@ -288,7 +366,7 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
         </section>
       </div>
 
-      {/* ───────── نوار متحرک ───────── */}
+      {/* ───────── نوار متحرک (تزئینی) ───────── */}
       <div aria-hidden="true" className="overflow-hidden border-y-2 border-[#121214] bg-[#121214] py-3 text-[#F9704E]" dir="ltr">
         <div className="ld-marquee flex w-max gap-10 whitespace-nowrap text-lg font-bold">
           {[...MARQUEE, ...MARQUEE, ...MARQUEE, ...MARQUEE].map((w, i) => (
@@ -363,45 +441,45 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
           </div>
 
           <div className="grid gap-6 md:grid-cols-3">
-  {AI_ADVANTAGES.map((item) => (
-    <div
-      key={item.title}
-      className="ld-reveal ld-ai-card group relative flex flex-col justify-between rounded-3xl border-2 border-[#F9704E] bg-[#1a1a1e] p-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F9704E]"
-    >
-      <div>
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F9704E] text-[#121214] transition-transform duration-300 group-hover:scale-110">
-            <Icon d={item.icon} />
-          </span>
-          <span
-            className={
-              item.isSoon
-                ? 'rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-xs font-extrabold text-amber-300'
-                : 'rounded-full border border-[#F9704E]/50 bg-[#F9704E]/20 px-3 py-1 text-xs font-extrabold text-[#F9704E]'
-            }
-          >
-            {item.badge}
-          </span>
-        </div>
-        <h3 className="mb-2.5 text-lg font-extrabold text-white">
-          {item.title}
-          {item.isSoon && (
-            <span className="mr-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-amber-300 align-middle">
-              به‌زودی
-            </span>
-          )}
-        </h3>
- <p className="text-justify leading-relaxed text-sm text-zinc-300">
-  {item.text}
-</p>
-      </div>
-    </div>
-  ))}
-</div>
+            {AI_ADVANTAGES.map((item) => (
+              <div
+                key={item.title}
+                className="ld-reveal ld-ai-card group relative flex flex-col justify-between rounded-3xl border-2 border-[#F9704E] bg-[#1a1a1e] p-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F9704E]"
+              >
+                <div>
+                  <div className="mb-5 flex items-center justify-between gap-2">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F9704E] text-[#121214] transition-transform duration-300 group-hover:scale-110">
+                      <Icon d={item.icon} />
+                    </span>
+                    <span
+                      className={
+                        item.isSoon
+                          ? 'rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-xs font-extrabold text-amber-300'
+                          : 'rounded-full border border-[#F9704E]/50 bg-[#F9704E]/20 px-3 py-1 text-xs font-extrabold text-[#F9704E]'
+                      }
+                    >
+                      {item.badge}
+                    </span>
+                  </div>
+                  <h3 className="mb-2.5 text-lg font-extrabold text-white">
+                    {item.title}
+                    {item.isSoon && (
+                      <span className="mr-2 inline-block rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-amber-300 align-middle">
+                        به‌زودی
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-justify leading-relaxed text-sm text-zinc-300">
+                    {item.text}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+
           {/* نمونه‌ی بصری: تحلیل مالی و دستیار پاسخ‌گو */}
           <div className="mt-10 grid gap-6 lg:grid-cols-2">
             <div className="ld-reveal min-w-0 rounded-3xl border-2 border-[#F9704E] bg-[#1a1a1e] p-5 sm:p-6">
-             
               <div className="mb-4 flex items-center justify-between gap-3">
                 <span className="text-sm font-extrabold text-[#F9704E]">تحلیل مالی تور</span>
                 <span className="rounded-full bg-white/10 px-3 py-0.5 text-[11px] text-zinc-300">نمونه</span>
@@ -461,7 +539,7 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
               <p className="mt-4 text-[11px] leading-5 text-zinc-400">جواب‌ها از روی اطلاعاتی است که خود لیدر برای همان تور وارد کرده؛ هزینه‌ی جداگانه ندارد.</p>
             </div>
           </div>
-</div>
+        </div>
       </section>
 
       {/* ───────── نحوه‌ی کار ───────── */}
@@ -487,19 +565,19 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
       {/* ───────── نمونه‌ی جدول لیدر ───────── */}
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
         <h2 className="ld-reveal mb-3 text-3xl font-extrabold text-balance sm:text-4xl">انتخاب هر مسافر، کنار نام او</h2>
-        <p className="ld-reveal mb-8 max-w-xl text-white">
-          هتل ، حمل‌ ونقل و مبلغ هر نفر در جدول است.دیگر لازم نیست دنبال پیامی بگردی که نوشته «من هواپیما می‌خواهم». 
+        <p className="ld-reveal mb-8 max-w-xl text-[#121214]">
+          هتل، حمل‌ونقل و مبلغ هر نفر در جدول است. دیگر لازم نیست دنبال پیامی بگردید که نوشته «من هواپیما می‌خواهم».
         </p>
         <div className="ld-reveal overflow-x-auto rounded-2xl border-2 border-[#121214] bg-white shadow-[8px_8px_0_#121214]">
-          <table className="w-full min-w-720px border-collapse text-right text-sm">
+          <table className="w-full min-w-[720px] border-collapse text-right text-sm">
             <caption className="caption-bottom px-4 py-3 text-right text-xs text-zinc-800">داده‌ی نمونه برای نمایش</caption>
             <thead>
               <tr className="bg-[#121214] text-white">
-                <th className="px-4 py-3.5 font-bold">مسافر</th>
-                <th className="px-4 py-3.5 font-bold">هتل</th>
-                <th className="px-4 py-3.5 font-bold">حمل‌ونقل</th>
-                <th className="px-4 py-3.5 font-bold">مبلغ (تومان)</th>
-                <th className="px-4 py-3.5 font-bold">وضعیت</th>
+                <th scope="col" className="px-4 py-3.5 font-bold">مسافر</th>
+                <th scope="col" className="px-4 py-3.5 font-bold">هتل</th>
+                <th scope="col" className="px-4 py-3.5 font-bold">حمل‌ونقل</th>
+                <th scope="col" className="px-4 py-3.5 font-bold">مبلغ (تومان)</th>
+                <th scope="col" className="px-4 py-3.5 font-bold">وضعیت</th>
               </tr>
             </thead>
             <tbody>
@@ -532,12 +610,12 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
             </p>
           </div>
           <ul className="ld-reveal min-w-0 list-disc space-y-3.5 pr-5 marker:text-[#F9704E]">
-            <li>لیدرا؛ پلتفرم آنلاین مدیریت تور و مسافر </li>
+            <li>لیدرا؛ پلتفرم آنلاین مدیریت تور و مسافر</li>
             <li>هر لیدر فقط مسافران و تورهای خودش را می‌بیند.</li>
             <li>رمز عبور رمزنگاری می‌شود. ورود اول با رمز موقت است و تغییر رمز اجباری است.</li>
             <li>ارتباط با سایت از مسیر امن (HTTPS) انجام می‌شود.</li>
             <li>مبلغ ثبت‌نام فقط سمت سرور محاسبه می‌شود.</li>
-            <li className="text-[#FF9A7D]">پرداخت آنلاین: در صورت درخواست راه اندازی می شود. فیش واریزی فعال است.</li>
+            <li className="text-[#FF9A7D]">پرداخت آنلاین: در صورت درخواست راه‌اندازی می‌شود. فیش واریزی فعال است.</li>
           </ul>
         </div>
       </section>
@@ -575,12 +653,23 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
       </section>
 
       <footer id="page-bottom" className="border-t-2 border-[#121214]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm font-large sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm sm:px-6">
           <img
             src="/logo.png"
-            alt="Lidera Logo"
+            alt="لیدرا"
+            loading="lazy"
+            decoding="async"
             className="h-14 sm:h-16 w-auto object-contain"
           />
+          <p className="font-bold">
+            طراحی و توسعه:{' '}
+            <a
+              href="https://myproweb.ir/portfolio/lidera-tour-management"
+              className="underline"
+            >
+              MyProWeb
+            </a>
+          </p>
           <div className="w-full text-left my-4">
             <a
               href="https://lidera-demo.ir"
@@ -598,7 +687,7 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
           href="#page-top"
           aria-label="رفتن به بالای صفحه"
           title="بالای صفحه"
-          className="ld-up-btn group flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#121214] text-[#F9704E] shadow-[3px_3px_0_rgba(18,18,20,.55)] transition-colors hover:bg-white hover:text-[#121214] focus\visible:outline focus-visible:outline-2 focus\visible:outline-offset-2 focus-visible:outline-[#121214]"
+          className="ld-up-btn group flex h-12 w-12 items-center justify-center rounded-full border-2 border-white bg-[#121214] text-[#F9704E] shadow-[3px_3px_0_rgba(18,18,20,.55)] transition-colors hover:bg-white hover:text-[#121214] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#121214]"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 transition-transform group-hover:-translate-y-0.5" aria-hidden="true">
             <path d="M12 19V5M5 12l7-7 7 7" />
@@ -608,7 +697,7 @@ export default async function LandingPage({ searchParams }: { searchParams?: any
           href="#page-bottom"
           aria-label="رفتن به پایین صفحه"
           title="پایین صفحه"
-          className="ld-down-btn group flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#121214] bg-white text-[#121214] shadow-[3px_3px_0_#121214] transition-colors hover:bg-[#121214] hover:text-[#F9704E] focus\visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus\visible:outline-[#121214]"
+          className="ld-down-btn group flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#121214] bg-white text-[#121214] shadow-[3px_3px_0_#121214] transition-colors hover:bg-[#121214] hover:text-[#F9704E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#121214]"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 transition-transform group-hover:translate-y-0.5" aria-hidden="true">
             <path d="M12 5v14M19 12l-7 7-7-7" />

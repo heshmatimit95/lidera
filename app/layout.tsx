@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RegisterSW from "./components/RegisterSW";
 import Analytics from "./components/Analytics";
+
 export const metadata: Metadata = {
   title: "lidera",
 description: "اتوماسیون هوشمند تورلیدرها و مدیریت فیش‌های واریزی",
